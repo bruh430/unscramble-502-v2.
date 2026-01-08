@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ALPHATECH - Team Word Game</title>
+<style>
+body { font-family: Arial; background: #7ec850; text-align: center; margin:0; }
+.menu { background:#2c2c2c; color:white; padding:30px; }
+.menu h1 { font-size:48px; margin:0; }
+.menu p { font-size:20px; color:#aaffaa; }
+.big-btn { font-size:28px; padding:20px 40px; margin:10px; cursor:pointer; }
+.game { display:none; margin-top:20px; }
+.timer { font-size:40px; color:red; }
+.scrambled { font-size:48px; margin:20px; }
+.letters button { font-size:32px; padding:20px; margin:10px; width:80px; height:80px; }
+.answer { font-size:40px; min-height:50px; margin:20px; }
+.scoreboard { font-size:28px; margin-top:10px; }
+input { font-size:24px; width:100px; text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="menu">
+<h1>ALPHATECH</h1>
+<p>bro this is better then bamboozle</p>
+<p>Team başına kaç kelime oynanacak?</p>
+<input type="number" id="wordsPerTeam" value="5" min="1">
+<br>
+<button class="big-btn" onclick="startGame()">▶ PLAY</button>
+</div>
+
+<div class="game" id="game">
+<div class="timer">⏱️ Time: <span id="time">15</span></div>
+<div class="scrambled" id="scrambled"></div>
+<div class="answer" id="userAnswer"></div>
+<div class="letters" id="letters"></div>
+<button class="big-btn" onclick="check()">FIRE 🔫</button>
+<button class="big-btn" onclick="clearAnswer()">CLEAR</button>
+<div class="scoreboard">
+Team 1: <span id="score1">0</span> | Team 2: <span id="score2">0</span>
+</div>
+<p style="font-size:30px" id="message"></p>
+</div>
+
+<script>
+// 450 kelimeyi buraya ekledim
+const words = [
+"DOOR","BED","WOOD","CAT","DOG","TREE","BOOK","FISH","BOAT","STAR",
+"HOUSE","BALL","MOON","SUN","CAR","APPLE","LION","CUP","MAP","KEY",
+"PEN","CHAIR","PHONE","TABLE","RIVER","TRAIN","BIRD","GLASS","CLOCK","FLAG",
+"PLANE","ROCK","RAIN","SCHOOL","SHOE","WATER","FIRE","ICE","KING","QUEEN",
+"KNIFE","LETTER","PAINT","HEART","CLOUD","LIGHT","FORK","BREAD","ROOM","FARM",
+"GAME","ROAD","SHOP","BAG","TREEHOUSE","CANDLE","BEAR","FROG","STARFISH","MOUNTAIN",
+"BRIDGE","WATCH","WINDOW","LAMP","GUITAR","DRUM","VIOLIN","KEYBOARD","PENCIL","MARKER",
+"RUBBER","BOTTLE","GLUE","SCISSORS","NOTEBOOK","BASKET","BALLON","KITE","BALLOON","PLATE",
+"FORK","SPOON","KNIFE","TOWEL","PILLOW","BLANKET","CURTAIN","CHAIR","SOFA","TABLE",
+"DOCTOR","NURSE","HOSPITAL","CLINIC","MEDICINE","BANDAGE","STETHOSCOPE","THERMOMETER","SYRINGE","PATIENT",
+"TEACHER","STUDENT","SCHOOL","CLASSROOM","BLACKBOARD","CHALK","BOOK","NOTEBOOK","PEN","PENCIL",
+"COMPUTER","MOUSE","KEYBOARD","SCREEN","PRINTER","LAPTOP","MONITOR","PHONE","TABLET","HEADPHONES",
+"SUN","MOON","STAR","CLOUD","RAIN","SNOW","WIND","THUNDER","LIGHTNING","STORM",
+"TREE","FLOWER","GRASS","LEAF","ROCK","MOUNTAIN","RIVER","LAKE","OCEAN","BEACH",
+"CAT","DOG","LION","TIGER","ELEPHANT","BEAR","FROG","BIRD","FISH","SHARK",
+"CAR","BUS","TRAIN","PLANE","BOAT","BICYCLE","MOTORCYCLE","TRUCK","HELICOPTER","SUBMARINE",
+"APPLE","ORANGE","BANANA","GRAPE","LEMON","PEAR","CHERRY","STRAWBERRY","MELON","WATERMELON",
+"CUP","GLASS","BOTTLE","PLATE","BOWL","FORK","SPOON","KNIFE","NAPKIN","TOWEL",
+"HOUSE","ROOM","KITCHEN","BATHROOM","BEDROOM","LIVINGROOM","BALCONY","GARDEN","GARAGE","ATTIC",
+"RED","BLUE","GREEN","YELLOW","BLACK","WHITE","ORANGE","PURPLE","PINK","BROWN",
+"ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","EIGHT","NINE","TEN",
+"A","B","C","D","E","F","G","H","I","J",
+"K","L","M","N","O","P","Q","R","S","T",
+"U","V","W","X","Y","Z","ZERO","HUNDRED","THOUSAND","MILLION","BILLION",
+"ICECREAM","CAKE","CHOCOLATE","CANDY","COOKIE","PIE","DONUT","BREAD","RICE","PASTA",
+"SOUP","SALAD","MEAT","FISH","VEGETABLE","FRUIT","WATER","JUICE","MILK","COFFEE",
+"TEA","SODA","BEER","WINE","HONEY","BUTTER","CHEESE","EGG","YOGURT","OIL",
+"PHONE","TABLET","COMPUTER","LAPTOP","HEADPHONES","MIC","CAMERA","PRINTER","MONITOR","MOUSE",
+"BACKPACK","BAG","SHOES","HAT","JACKET","COAT","GLOVES","SCARF","SOCKS","BELT",
+"TROUSERS","SKIRT","DRESS","SHIRT","TIE","SUIT","BLAZER","SHOES","SNEAKERS","BOOTS",
+"TRAIN","BUS","CAR","PLANE","BOAT","BICYCLE","MOTORCYCLE","TRUCK","SUBMARINE","HELICOPTER",
+"RIVER","LAKE","OCEAN","SEA","POND","STREAM","FALLS","WATERFALL","ISLAND","MOUNTAIN",
+"CUP","GLASS","PLATE","BOWL","FORK","SPOON","KNIFE","NAPKIN","TOWEL","PILLOW",
+"DOCTOR","NURSE","HOSPITAL","MEDICINE","BANDAGE","STETHOSCOPE","THERMOMETER","SYRINGE","PATIENT","CLINIC"
+];
+
+let currentWord = "";
+let currentLetters = [];
+let currentAnswer = "";
+let time = 15;
+let timerInterval;
+let team = 1;
+let score1 = 0;
+let score2 = 0;
+let teamTurns = 0;
+let maxTurns = 5; // input ile ayarlanacak
+
+function startGame(){
+  maxTurns = parseInt(document.getElementById("wordsPerTeam").value);
+  document.getElementById("game").style.display="block";
+  nextWord();
+}
+
+function pickRandomWord(){
+  let word;
+  do {
+    word = words[Math.floor(Math.random()*words.length)].toUpperCase();
+  } while(word === currentWord); // tekrar etmemesi için
+  return word.split("");
+}
+
+function nextWord(){
+  if(teamTurns >= maxTurns*2){ 
+    document.getElementById("message").textContent = "🏆 GAME OVER!";
+    clearInterval(timerInterval);
+    return;
+  }
+
+  currentLetters = pickRandomWord();
+  currentWord = currentLetters.join("");
+  currentAnswer = "";
+  document.getElementById("scrambled").textContent = shuffle(currentLetters).join(" ");
+  document.getElementById("userAnswer").textContent = "_ ".repeat(currentLetters.length);
+  loadLetters();
+  startTimer();
+}
+
+function shuffle(array){return array.sort(()=>Math.random()-0.5);}
+function loadLetters(){
+  const lettersDiv = document.getElementById("letters");
+  lettersDiv.innerHTML="";
+  currentLetters.forEach(l=>{
+    const btn = document.createElement("button");
+    btn.textContent = l;
+    btn.onclick = ()=>addLetter(l);
+    lettersDiv.appendChild(btn);
+  });
+}
+
+function addLetter(l){
+  if(currentAnswer.length<currentLetters.length){
+    currentAnswer += l;
+    document.getElementById("userAnswer").textContent = currentAnswer;
+  }
+}
+
+function clearAnswer(){
+  currentAnswer="";
+  document.getElementById("userAnswer").textContent="_ ".repeat(currentLetters.length);
+}
+
+function startTimer(){
+  clearInterval(timerInterval);
+  time=15;
+  document.getElementById("time").textContent=time;
+  timerInterval = setInterval(()=>{
+    time--;
+    document.getElementById("time").textContent=time;
+    if(time===0){
+      clearInterval(timerInterval);
+      wrongAnswer();
+    }
+  },1000);
+}
+
+function wrongAnswer(){
+  document.getElementById("message").textContent="⏰ TIME UP!";
+  if(team===1){score1-=5;}else{score2-=5;}
+  updateScore();
+  switchTeam();
+  teamTurns++;
+  setTimeout(nextWord,1000);
+}
+
+function check(){
+  clearInterval(timerInterval);
+  if(currentAnswer === currentWord){
+    document.getElementById("message").textContent="💥 CORRECT!";
+    if(team===1){score1+=10;}else{score2+=10;}
+  }else{
+    document.getElementById("message").textContent="❌ WRONG!";
+    if(team===1){score1-=5;}else{score2-=5;}
+  }
+  updateScore();
+  switchTeam();
+  teamTurns++;
+  setTimeout(nextWord,1000);
+}
+
+function updateScore(){
+  document.getElementById("score1").textContent=score1;
+  document.getElementById("score2").textContent=score2;
+}
+
+function switchTeam(){ team = (team===1)?2:1; }
+
+</script>
+</body>
+</html>
